@@ -1,0 +1,109 @@
+version: "3"
+
+networks:
+  gitea:
+    external: false
+
+services:
+  server:
+    image: gitea/gitea:latest
+    container_name: gitea
+    environment:
+      - USER_UID=1000
+      - USER_GID=1000
+      # Database Configuration
+      - GITEA__database__DB_TYPE=postgres
+      - GITEA__database__HOST=db:5432
+      - GITEA__database__NAME=gitea
+      - GITEA__database__USER=gitea
+      - GITEA__database__PASSWD=CHANGE_THIS_PASSWORD_STRONG_PASSWORD_HERE
+
+      # Server Configuration
+      - GITEA__server__DOMAIN=git.athryan.com
+      - GITEA__server__SSH_DOMAIN=git.athryan.com
+      - GITEA__server__ROOT_URL=https://git.athryan.com/
+      - GITEA__server__OFFLINE_MODE=false
+      - GITEA__server__SSH_PORT=2222
+      - GITEA__server__LFS_START_SERVER=true
+
+      # Security Settings
+      - GITEA__security__INSTALL_LOCK=false
+      - GITEA__security__SECRET_KEY=
+      - GITEA__security__INTERNAL_TOKEN=
+
+      # Service Settings
+      - GITEA__service__DISABLE_REGISTRATION=true
+      - GITEA__service__REQUIRE_SIGNIN_VIEW=true
+      - GITEA__service__DEFAULT_KEEP_EMAIL_PRIVATE=true
+      - GITEA__service__DEFAULT_ALLOW_CREATE_ORGANIZATION=false
+      - GITEA__service__ENABLE_NOTIFY_MAIL=false
+
+      # Repository Settings
+      - GITEA__repository__DEFAULT_PRIVATE=true
+      - GITEA__repository__ENABLE_PUSH_CREATE_USER=false
+      - GITEA__repository__ENABLE_PUSH_CREATE_ORG=false
+
+      # Metrics (for monitoring)
+      - GITEA__metrics__ENABLED=true
+      - GITEA__metrics__TOKEN=
+
+      # Session & Cache
+      - GITEA__session__PROVIDER=memory
+      - GITEA__cache__ENABLED=true
+      - GITEA__cache__ADAPTER=memory
+
+      # Log Settings
+      - GITEA__log__MODE=console,file
+      - GITEA__log__LEVEL=Info
+
+    restart: always
+    networks:
+      - gitea
+    volumes:
+      - ./data:/data
+      - /etc/timezone:/etc/timezone:ro
+      - /etc/localtime:/etc/localtime:ro
+    ports:
+      - "3000:3000"   # HTTP port
+      - "2222:22"     # SSH port for Git operations
+    depends_on:
+      - db
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  db:
+    image: postgres:14-alpine
+    container_name: gitea-db
+    restart: always
+    environment:
+      - POSTGRES_USER=gitea
+      - POSTGRES_PASSWORD=CHANGE_THIS_PASSWORD_STRONG_PASSWORD_HERE
+      - POSTGRES_DB=gitea
+      - PGDATA=/var/lib/postgresql/data
+    networks:
+      - gitea
+    volumes:
+      - ./postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gitea"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+# Optional: Uncomment for web-based database management
+#  pgadmin:
+#    image: dpage/pgadmin4:latest
+#    container_name: gitea-pgadmin
+#    restart: always
+#    environment:
+#      - PGADMIN_DEFAULT_EMAIL=admin@athryan.com
+#      - PGADMIN_DEFAULT_PASSWORD=admin
+#    ports:
+#      - "5050:80"
+#    networks:
+#      - gitea
+#    depends_on:
+#      - db
